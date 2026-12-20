@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #faf9fc;
+  --surface: #ffffff;
+  --surface-2: #f7f5fb;
+  --border: #ebe7f2;
+  --border-strong: #d9d2e6;
+  --ink: #1f2937;
+  --muted: #6b6478;
+  --primary: #7c3aed;
+  --primary-strong: #5b21b6;
+  --primary-soft: #f3e8ff;
+  --primary-ink: #5b21b6;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --shadow: 0 1px 2px rgb(31 41 55 / 0.04), 0 2px 8px rgb(91 33 182 / 0.04);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f0d15;
+  --surface: #17141f;
+  --surface-2: #1d1927;
+  --border: #2a2535;
+  --border-strong: #3a3348;
+  --ink: #eceaf2;
+  --muted: #a19cb0;
+  --primary: #8b5cf6;
+  --primary-strong: #a78bfa;
+  --primary-soft: #261d3a;
+  --primary-ink: #d8c8ff;
+  --danger: #f87171;
+  --danger-soft: #2a1517;
+  --warning: #fbbf24;
+  --warning-soft: #2a2112;
+  --success: #34d399;
+  --success-soft: #11251e;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --shadow-card: var(--shadow);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--primary-soft);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
