@@ -11,6 +11,11 @@ function create() {
   return postgres(url, {
     // Supabase transaction pooler (port 6543) does not support prepared statements
     prepare: false,
+    // Supabase transaction pooling: only one outstanding query per connection.
+    max_pipeline: 1,
+    connect_timeout: 8,
+    queue_timeout: 10,
+    query_timeout: 20,
     max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
     idle_timeout: 20,
     transform: postgres.camel,
