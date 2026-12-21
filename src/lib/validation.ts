@@ -21,6 +21,7 @@ export const memberSchema = z.object({
   maxPerMonth: z.number().int().min(1).max(31).nullable().optional(),
   allowedWeekdays: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
   qualifications: z.array(zId).max(100),
+  priority: z.enum(["low", "normal", "high"]).optional(),
   spouseRule: z
     .object({
       spouseId: zId,

@@ -11,6 +11,7 @@ interface MemberRow {
   maxPerMonth: number | null;
   allowedWeekdays: number[] | null;
   qualifications: string[] | null;
+  priority: "low" | "normal" | "high" | null;
   ruleSpouseId: string | null;
   ruleEnabled: boolean | null;
   ruleRoles: string[] | null;
@@ -22,6 +23,7 @@ export async function listMembers(sql: Tx, opts: { includeDeleted?: boolean } = 
     select m.id, m.name, m.gender, m.active, m.notes, m.max_per_month, m.allowed_weekdays,
       (select coalesce(array_agg(q.role_id), '{}') from member_qualifications q join roles r on r.id = q.role_id
         where q.member_id = m.id and r.deleted_at is null) as qualifications,
+      m.priority,
       s.spouse_id as rule_spouse_id, s.enabled as rule_enabled,
       (select coalesce(array_agg(role_id), '{}') from spouse_restriction_roles where restriction_id = s.id) as rule_roles,
       (select coalesce(array_agg(role_id), '{}') from spouse_restriction_partner_roles where restriction_id = s.id) as rule_partner_roles
@@ -38,6 +40,7 @@ export async function listMembers(sql: Tx, opts: { includeDeleted?: boolean } = 
     maxPerMonth: r.maxPerMonth,
     allowedWeekdays: r.allowedWeekdays ? r.allowedWeekdays.map(Number) : null,
     qualifications: r.qualifications ?? [],
+    priority: r.priority ?? "normal",
     spouseRule: r.ruleSpouseId
       ? { spouseId: r.ruleSpouseId, enabled: !!r.ruleEnabled, roleIds: r.ruleRoles ?? [], partnerRoleIds: r.rulePartnerRoles ?? [] }
       : null,
@@ -57,6 +60,7 @@ export interface MemberInput {
   maxPerMonth?: number | null;
   allowedWeekdays?: number[] | null;
   qualifications: string[];
+  priority?: "low" | "normal" | "high";
   spouseRule: SpouseRuleDTO | null;
 }
 
@@ -86,9 +90,9 @@ async function saveLinks(sql: Tx, id: string, input: MemberInput) {
 
 export async function createMember(sql: Tx, input: MemberInput): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
-    insert into team_members (name, gender, active, notes, max_per_month, allowed_weekdays)
+    insert into team_members (name, gender, active, notes, max_per_month, allowed_weekdays, priority)
     values (${input.name.trim()}, ${input.gender}, ${input.active}, ${input.notes ?? null}, ${input.maxPerMonth ?? null},
-      ${input.allowedWeekdays && input.allowedWeekdays.length ? input.allowedWeekdays : null}::smallint[])
+      ${input.allowedWeekdays && input.allowedWeekdays.length ? input.allowedWeekdays : null}::smallint[], ${input.priority ?? "normal"})
     returning id`;
   await saveLinks(sql, row.id, input);
   return row.id;
@@ -99,7 +103,7 @@ export async function updateMember(sql: Tx, id: string, input: MemberInput): Pro
     update team_members set name = ${input.name.trim()}, gender = ${input.gender}, active = ${input.active},
       notes = ${input.notes ?? null}, max_per_month = ${input.maxPerMonth ?? null},
       allowed_weekdays = ${input.allowedWeekdays && input.allowedWeekdays.length ? input.allowedWeekdays : null}::smallint[],
-      updated_at = now()
+      priority = ${input.priority ?? "normal"}, updated_at = now()
     where id = ${id} and deleted_at is null`;
   if (!res.count) return false;
   await saveLinks(sql, id, input);

@@ -429,3 +429,14 @@ describe("rotation", () => {
     expect(r.assignments.map(x=>x.memberId)).toEqual(["b","b"]);
   });
 });
+
+
+it("prefers high priority across the person’s qualifications", () => {
+  const result = generateSchedule(base({ meetings: meetings(8, { mixer: 1 }), members: [member("a", ["mixer"], { priority: "high" }), member("b", ["mixer"]), member("c", ["mixer"], { priority: "low" })] }));
+  expect(result.assignments.every(a => a.memberId === "a")).toBe(true);
+});
+it("uses low priority when higher priority is unavailable", () => {
+  const ms = meetings(1, { mixer: 1 });
+  const result = generateSchedule(base({ meetings: ms, members: [member("a", ["mixer"], { priority: "high" }), member("b", ["mixer"], { priority: "low" })], absences: [{ memberId: "a", kind: "single", startDate: ms[0].date }] }));
+  expect(result.assignments[0].memberId).toBe("b");
+});

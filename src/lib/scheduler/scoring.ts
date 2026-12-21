@@ -74,7 +74,14 @@ export function candidateCost(
   // Several roles in one meeting
   if (rolesHere > 0) cost += w.multiRole * rolesHere;
 
-  return cost;
+  return cost + (rolesHere === 0 ? priorityCost(ctx, memberId) : 0);
+}
+
+/** Nonnegative preference cost, so the solver's branch pruning remains valid. */
+export function priorityCost(ctx: SchedulingContext, memberId: string): number {
+  if (!ctx.members.some(m => m.priority && m.priority !== "normal")) return 0;
+  const priority = ctx.memberById.get(memberId)?.priority ?? "normal";
+  return priority === "high" ? 0 : priority === "low" ? 20000 : 10000;
 }
 
 /** Global objective for a full period (lower is better). */
@@ -123,5 +130,9 @@ export function objective(ctx: SchedulingContext, state: ScheduleState, unassign
   for (const mm of state.meetingMembers.values()) for (const roles of mm.values()) if (roles.length > 1) multi += roles.length - 1;
   score += w.multiRole * multi;
 
+  if (ctx.members.some(m => m.priority && m.priority !== "normal")) {
+    for (const members of state.meetingMembers.values())
+      for (const memberId of members.keys()) score += priorityCost(ctx, memberId) - 10000;
+  }
   return score;
 }

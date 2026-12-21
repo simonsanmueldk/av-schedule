@@ -45,6 +45,7 @@ export default function TeamPage() {
     maxPerMonth: d.maxPerMonth || null,
     allowedWeekdays: d.allowedWeekdays && d.allowedWeekdays.length ? d.allowedWeekdays : null,
     qualifications: d.qualifications,
+    priority: d.priority ?? "normal",
     spouseRule: d.spouseRule,
   });
 
@@ -275,6 +276,11 @@ export default function TeamPage() {
                   </ChipToggle>
                 ))}
               </div>
+            </Field>
+            <Field label="Tildelingsprioritet" hint="Gælder personen på tværs af alle kvalificerede roller.">
+              <Select value={draft.priority ?? "normal"} onChange={e => setDraft({ ...draft, priority: e.target.value as "low" | "normal" | "high" })}>
+                <option value="low">Lav</option><option value="normal">Normal</option><option value="high">Høj</option>
+              </Select>
             </Field>
             <Switch checked={draft.active} onChange={(v) => setDraft({ ...draft, active: v })} label="Aktiv" description="Kun aktive personer planlægges automatisk." />
 

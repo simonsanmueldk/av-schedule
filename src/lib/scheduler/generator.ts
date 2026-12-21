@@ -93,7 +93,9 @@ function rank(ctx: SchedulingContext, state: ScheduleState, missing: number) {
       }
     }
   }
-  return missing * 1e9 + splits * 1e5 + objective(ctx, state, missing);
+  const slots = ctx.meetings.reduce((n, m) => n + [...m.required.values()].reduce((a, b) => a + b, 0), 0);
+  const continuityWeight = Math.max(1e5, (slots + 1) * 40000);
+  return missing * continuityWeight * (slots + 1) + splits * continuityWeight + objective(ctx, state, missing);
 }
 
 class MeetingSolver {

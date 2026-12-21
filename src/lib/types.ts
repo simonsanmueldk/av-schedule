@@ -34,6 +34,7 @@ export interface Member {
   maxPerMonth: number | null;
   allowedWeekdays: number[] | null;
   qualifications: string[];
+  priority?: "low" | "normal" | "high";
   spouseRule: SpouseRuleDTO | null;
 }
 

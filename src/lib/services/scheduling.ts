@@ -45,6 +45,7 @@ export async function loadSchedulingInput(sql: Tx, start: string, end: string): 
       name: m.name,
       active: m.active,
       qualifications: m.qualifications,
+      priority: m.priority,
       maxPerMonth: m.maxPerMonth,
       allowedWeekdays: m.allowedWeekdays,
     })),

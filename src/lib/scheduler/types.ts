@@ -12,6 +12,7 @@ export interface SMember {
   name: string;
   active: boolean;
   qualifications: string[];
+  priority?: "low" | "normal" | "high";
   /** Hard cap on assignments per calendar month (null = no cap). */
   maxPerMonth?: number | null;
   /** Only these weekdays may be scheduled (null = all). */
