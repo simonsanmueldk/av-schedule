@@ -49,6 +49,7 @@ export default function RolesPage() {
         name: draft.name,
         description: draft.description || null,
         color: draft.color,
+        rotation: draft.rotation ?? "weekly",
         requiredCount: draft.requiredCount,
         active: draft.active,
         weekdays: draft.weekdays,
@@ -225,6 +226,13 @@ export default function RolesPage() {
                 <Input id="role-count" type="number" min={1} max={20} value={draft.requiredCount} onChange={(e) => setDraft({ ...draft, requiredCount: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
               </Field>
             </div>
+            <Field label="Rotation" htmlFor="rotation">
+              <select id="rotation" className="w-full rounded-xl border p-2 bg-transparent" value={draft.rotation ?? "weekly"}
+                onChange={(e) => setDraft({ ...draft, rotation: e.target.value === "meeting" ? "meeting" : "weekly" })}>
+                <option value="weekly">Samme person torsdag og søndag, hvis muligt</option>
+                <option value="meeting">Skift person ved hvert møde</option>
+              </select>
+            </Field>
             <Field label="Beskrivelse (valgfri)" htmlFor="role-desc">
               <Textarea id="role-desc" rows={2} value={draft.description ?? ""} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             </Field>

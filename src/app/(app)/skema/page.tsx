@@ -131,11 +131,11 @@ export default function SchedulePage() {
   };
 
   const deleteSchedule = async (s: Schedule) => {
-    const ok = await confirm({ title: `Slet ${s.name}?`, message: "Alle ulåste tildelinger i skemaet fjernes. Møderne bevares.", confirmLabel: "Slet kladde", danger: true });
+    const ok = await confirm({ title: `Slet ${s.name}?`, message: `${s.status === "published" ? "Skemaet er offentliggjort. " : ""}Hele skemaet fra ${s.startDate} til ${s.endDate} slettes. Møder, låste tildelinger og alle opgaver på låste møder bevares. Handlingen kan ikke fortrydes.`, confirmLabel: "Slet skema", danger: true });
     if (!ok) return;
     try {
-      await apiFetch(`/api/schedules/${s.id}`, { method: "DELETE" });
-      toast("Kladden er slettet.");
+      await apiFetch(`/api/schedules/${s.id}?status=${s.status}`, { method: "DELETE" });
+      toast("Skemaet er slettet.");
       reload();
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -268,11 +268,12 @@ export default function SchedulePage() {
                     {s.status === "draft" ? (
                       <>
                         <Button size="sm" variant="soft" onClick={() => setScheduleStatus(s, "published")}>Offentliggør</Button>
-                        <Button size="sm" variant="ghost" onClick={() => deleteSchedule(s)}>Slet kladde</Button>
+
                       </>
                     ) : (
                       <Button size="sm" variant="ghost" onClick={() => setScheduleStatus(s, "draft")}>Gør til kladde</Button>
                     )}
+                    <Button size="sm" variant="ghost" onClick={() => deleteSchedule(s)}>Slet skema</Button>
                   </div>
                 ))
               )}

@@ -404,3 +404,28 @@ describe("replacement suggestions", () => {
     expect(byId.d.reasons).toContain("Fravær: Ferie.");
   });
 });
+
+describe("rotation", () => {
+  const weekly = { ...roles[0], rotation: "weekly" as const };
+  const host = { ...roles[1], rotation: "meeting" as const };
+  const pair = meetings(3, {mixer:1}).slice(1);
+  const a = member("a",["mixer"]), b = member("b",["mixer"]);
+  it("chooses someone free both days", () => {
+    const r = generateSchedule(base({roles:[weekly], meetings:pair, members:[a,b],
+      absences:[{kind:"single",memberId:"a",startDate:pair[1].date}]}));
+    expect(r.assignments.map(x=>x.memberId)).toEqual(["b","b"]);
+  });
+  it("splits if needed to fill both days", () => {
+    const r = generateSchedule(base({roles:[weekly], meetings:pair, members:[{...a,allowedWeekdays:[4]},{...b,allowedWeekdays:[0]}]}));
+    expect(r.assignments.map(x=>x.memberId)).toEqual(["a","b"]);
+  });
+  it("alternates every meeting, also Sunday to Thursday", () => {
+    const r = generateSchedule(base({roles:[host], meetings:meetings(6,{pc:1}), members:["a","b"].map(x=>member(x,["pc"]))}));
+    expect(r.unassigned).toBe(0);
+    for(let i=1;i<6;i++) expect(r.assignments[i].memberId).not.toBe(r.assignments[i-1].memberId);
+  });
+  it("keeps locked Thursday across a month boundary", () => {
+    const r = generateSchedule(base({roles:[weekly], meetings:pair.map((m,i)=>({...m,date:i?"2027-05-02":"2027-04-29"})), members:[a,b], fixed:[{meetingId:pair[0].id,roleId:"mixer",slot:0,memberId:"b"}]}));
+    expect(r.assignments.map(x=>x.memberId)).toEqual(["b","b"]);
+  });
+});

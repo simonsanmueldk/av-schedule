@@ -6,7 +6,7 @@ import { listAbsences } from "../db/absences";
 import { ensureMeetings, getMeeting, listMeetings } from "../db/meetings";
 import { historyAssignments, historyMeetings, listAssignments, listSchedules, upsertAssignment } from "../db/assignments";
 import { getSettings } from "../db/settings";
-import { addMonths, endOfMonth, formatDateDa, monthLabelDa, startOfMonth, todayISO, weekdayOf } from "../dates";
+import { addDays, addMonths, endOfMonth, formatDateDa, monthLabelDa, startOfMonth, todayISO, weekdayOf } from "../dates";
 import {
   explainCandidates,
   generateSchedule,
@@ -39,7 +39,7 @@ export async function loadSchedulingInput(sql: Tx, start: string, end: string): 
   const compat: Array<[string, string]> = [];
   for (const r of roles) for (const o of r.compatibleWith) if (r.id < o) compat.push([r.id, o]);
   const input: SchedulerInput = {
-    roles: roles.map((r) => ({ id: r.id, name: r.name, sortOrder: r.sortOrder })),
+    roles: roles.map((r) => ({ id: r.id, name: r.name, rotation: r.rotation, sortOrder: r.sortOrder })),
     members: members.map((m) => ({
       id: m.id,
       name: m.name,
@@ -150,16 +150,17 @@ export async function generate(opts: GenerateOptions) {
   const sql = db();
   await ensureMeetings(sql, opts.start, opts.end, todayISO());
   return sql.begin(async (tx) => {
-    const { input, meetings, assignments } = await loadSchedulingInput(tx, opts.start, opts.end);
+    const { input, meetings: contextMeetings, assignments } = await loadSchedulingInput(tx, addDays(opts.start, -7), addDays(opts.end, 7));
+    const meetings = contextMeetings.filter(m => m.date >= opts.start && m.date <= opts.end);
     if (!meetings.length) throw new HttpError(400, "Der er ingen møder i den valgte periode.");
     if (!input.roles.length) throw new HttpError(400, "Opret mindst én rolle, før du genererer et skema.");
-    const targets = new Set(opts.meetingIds?.length ? opts.meetingIds : meetings.map((m) => m.id));
+    const targets = new Set(meetings.filter(m => !opts.meetingIds?.length || opts.meetingIds.includes(m.id)).map(m => m.id));
     const targetMeetings = meetings.filter((m) => targets.has(m.id));
     if (!targetMeetings.length) throw new HttpError(400, "De valgte møder findes ikke i perioden.");
 
     assertRegenerationAllowed(await statusesFor(tx, [...targets]), !!opts.confirmPublished);
 
-    const lockedMeetings = new Set(meetings.filter((m) => m.locked || !targets.has(m.id)).map((m) => m.id));
+    const lockedMeetings = new Set(contextMeetings.filter((m) => m.locked || !targets.has(m.id)).map((m) => m.id));
     input.fixed = fixedAssignmentsFor(assignments, lockedMeetings).map((a) => ({
       meetingId: a.meetingId,
       roleId: a.roleId,
@@ -168,7 +169,7 @@ export async function generate(opts: GenerateOptions) {
     }));
     // Meetings that are not regenerated keep their (possibly empty) slots as is.
     const fixedKeys = new Set(input.fixed.map((f) => `${f.meetingId}|${f.roleId}|${f.slot}`));
-    for (const m of meetings) {
+    for (const m of contextMeetings) {
       if (!lockedMeetings.has(m.id)) continue;
       for (const r of m.requirements)
         for (let s = 0; s < r.count; s++)

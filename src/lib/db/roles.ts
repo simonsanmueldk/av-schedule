@@ -8,6 +8,7 @@ interface RoleRow {
   description: string | null;
   color: string;
   sortOrder: number;
+  rotation?: "weekly" | "meeting";
   requiredCount: number;
   active: boolean;
   weekdays: number[] | null;
@@ -18,7 +19,7 @@ interface RoleRow {
 
 export async function listRoles(sql: Tx): Promise<Role[]> {
   const rows = await sql<RoleRow[]>`
-    select r.id, r.name, r.description, r.color, r.sort_order, r.required_count, r.active,
+    select r.id, r.name, r.description, r.color, r.sort_order, r.rotation, r.required_count, r.active,
       (select coalesce(array_agg(w.weekday order by w.weekday), '{}') from role_weekdays w where w.role_id = r.id) as weekdays,
       (select coalesce(array_agg(case when c.role_a = r.id then c.role_b else c.role_a end), '{}')
          from role_compatibility c where c.role_a = r.id or c.role_b = r.id) as compat,
@@ -35,6 +36,7 @@ export async function listRoles(sql: Tx): Promise<Role[]> {
     description: r.description,
     color: r.color,
     sortOrder: r.sortOrder,
+    rotation: r.rotation,
     requiredCount: r.requiredCount,
     active: r.active,
     weekdays: (r.weekdays ?? []).map(Number),
@@ -54,6 +56,7 @@ export interface RoleInput {
   name: string;
   description?: string | null;
   color: string;
+  rotation?: "weekly" | "meeting";
   requiredCount: number;
   active: boolean;
   weekdays: number[];
@@ -83,8 +86,8 @@ async function replaceLinks(sql: Tx, id: string, input: RoleInput) {
 export async function createRole(sql: Tx, input: RoleInput): Promise<string> {
   const [{ next }] = await sql<{ next: number }[]>`select coalesce(max(sort_order), -1) + 1 as next from roles where deleted_at is null`;
   const [row] = await sql<{ id: string }[]>`
-    insert into roles (name, description, color, sort_order, required_count, active)
-    values (${input.name.trim()}, ${input.description ?? null}, ${input.color}, ${next}, ${input.requiredCount}, ${input.active})
+    insert into roles (name, description, color, sort_order, required_count, active, rotation)
+    values (${input.name.trim()}, ${input.description ?? null}, ${input.color}, ${next}, ${input.requiredCount}, ${input.active}, ${input.rotation ?? "weekly"})
     returning id`;
   await replaceLinks(sql, row.id, input);
   return row.id;
@@ -93,7 +96,7 @@ export async function createRole(sql: Tx, input: RoleInput): Promise<string> {
 export async function updateRole(sql: Tx, id: string, input: RoleInput): Promise<boolean> {
   const res = await sql`
     update roles set name = ${input.name.trim()}, description = ${input.description ?? null}, color = ${input.color},
-      required_count = ${input.requiredCount}, active = ${input.active}, updated_at = now()
+      required_count = ${input.requiredCount}, active = ${input.active}, rotation = coalesce(${input.rotation ?? null}, rotation), updated_at = now()
     where id = ${id} and deleted_at is null`;
   if (res.count === 0) return false;
   await replaceLinks(sql, id, input);

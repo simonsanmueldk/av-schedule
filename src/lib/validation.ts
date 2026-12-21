@@ -5,6 +5,7 @@ export const roleSchema = z.object({
   name: z.string().trim().min(1, "Rollen skal have et navn.").max(80, "Navnet må højst være 80 tegn."),
   description: z.string().trim().max(500).nullable().optional(),
   color: zColor,
+  rotation: z.enum(["weekly", "meeting"]).optional(),
   requiredCount: z.number().int().min(1, "Mindst 1 person.").max(20, "Højst 20 personer."),
   active: z.boolean(),
   weekdays: z.array(z.number().int().min(0).max(6)).max(7),

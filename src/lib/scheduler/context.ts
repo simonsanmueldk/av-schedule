@@ -68,6 +68,7 @@ export class SchedulingContext {
   readonly opportunities = new Map<string, number>();
   readonly dayOpportunities = new Map<string, Map<number, number>>();
 
+  readonly rotation = new Map<string, string>();
   constructor(input: SchedulerInput) {
     this.weights = { ...DEFAULT_WEIGHTS, ...(input.weights ?? {}) };
     this.members = input.members;
@@ -76,6 +77,7 @@ export class SchedulingContext {
       this.qual.set(m.id, new Set(m.qualifications));
     }
     for (const r of input.roles) {
+      if (r.rotation) this.rotation.set(r.id, r.rotation);
       this.roleName.set(r.id, r.name);
       this.roleOrder.set(r.id, r.sortOrder);
     }

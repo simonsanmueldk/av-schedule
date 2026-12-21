@@ -1,3 +1,4 @@
+import { addDays } from "../dates";
 import { SchedulingContext, type MeetingInfo } from "./context";
 import { candidateCost, objective } from "./scoring";
 import { ScheduleState, slotKey } from "./state";
@@ -55,6 +56,46 @@ export function buildSlots(ctx: SchedulingContext, input: SchedulerInput): Map<s
   return out;
 }
 
+function rotateBlocked(ctx: SchedulingContext, state: ScheduleState, info: MeetingInfo, role: string, id: string) {
+  return ctx.rotation.get(role) === "meeting" && [info.index - 1, info.index + 1].some(i =>
+    ctx.meetings[i] && state.rolesInMeeting(ctx.meetings[i], id).includes(role));
+}
+
+function paired(ctx: SchedulingContext, info: MeetingInfo) {
+  if (info.weekday !== 4 && info.weekday !== 0) return;
+  const date = addDays(info.date, info.weekday === 4 ? 3 : -3);
+  return ctx.meetings.find(m => m.date === date);
+}
+
+function weeklyCost(ctx: SchedulingContext, state: ScheduleState, info: MeetingInfo, s: Slot, id: string) {
+  if (ctx.rotation.get(s.roleId) !== "weekly") return 0;
+  const other = paired(ctx, info);
+  if (!other || (other.required.get(s.roleId) ?? 0) <= s.slot) return 0;
+  const picked = state.get(other.meeting.id, s.roleId, s.slot);
+  if (picked) return picked === id ? 0 : 100000;
+  const cap = ctx.memberById.get(id)?.maxPerMonth;
+  if (cap && other.month === info.month && state.monthTotal(id, info.month) + 2 > cap) return 100000;
+  return canPlace(ctx, state, other, id, s.roleId) ? 0 : 100000;
+}
+
+function rank(ctx: SchedulingContext, state: ScheduleState, missing: number) {
+  let splits = 0;
+  for (const m of ctx.meetings) {
+    if (m.weekday !== 4) continue;
+    const sun = paired(ctx, m);
+    if (!sun) continue;
+    for (const [role, count] of m.required) {
+      if (ctx.rotation.get(role) !== "weekly") continue;
+      for (let i = 0; i < count; i++) {
+        const a = state.get(m.meeting.id, role, i);
+        const b = state.get(sun.meeting.id, role, i);
+        if (a && b && a !== b) splits++;
+      }
+    }
+  }
+  return missing * 1e9 + splits * 1e5 + objective(ctx, state, missing);
+}
+
 class MeetingSolver {
   private nodes = 0;
   private best: { unassigned: number; cost: number; picks: Array<string | null> } | null = null;
@@ -89,7 +130,8 @@ class MeetingSolver {
       for (const m of ctx.members) {
         if (ctx.staticBlockers(m.id, s.roleId, info).length) continue;
         if (m.maxPerMonth && state.monthTotal(m.id, info.month) >= m.maxPerMonth) continue;
-        const c = candidateCost(ctx, state, info, s.roleId, m.id, 0) + (this.noise ? this.random() * this.noise * ctx.weights.fairness : 0);
+        if (rotateBlocked(ctx, state, info, s.roleId, m.id)) continue;
+        const c = weeklyCost(ctx, state, info, s, m.id) + candidateCost(ctx, state, info, s.roleId, m.id, 0) + (this.noise ? this.random() * this.noise * ctx.weights.fairness : 0);
         costs.set(m.id, c);
       }
       const list = [...costs.keys()].sort((a, b) => costs.get(a)! - costs.get(b)!);
@@ -209,7 +251,7 @@ function fillRemaining(ctx: SchedulingContext, state: ScheduleState, slotsByMeet
       if (s.fixed || state.get(info.meeting.id, s.roleId, s.slot)) continue;
       const candidates = ctx.members
         .filter((m) => canPlace(ctx, state, info, m.id, s.roleId))
-        .map((m) => ({ id: m.id, c: candidateCost(ctx, state, info, s.roleId, m.id, state.rolesInMeeting(info, m.id).length) }))
+        .map((m) => ({ id: m.id, c: weeklyCost(ctx, state, info, s, m.id) + candidateCost(ctx, state, info, s.roleId, m.id, state.rolesInMeeting(info, m.id).length) }))
         .sort((a, b) => a.c - b.c);
       for (const cand of candidates) {
         const rule = ctx.spouseRuleByMember.get(cand.id);
@@ -246,7 +288,7 @@ function fillRemaining(ctx: SchedulingContext, state: ScheduleState, slotsByMeet
 
 /** Full hard-constraint check for placing a member given current state (spouse rule excluded). */
 export function canPlace(ctx: SchedulingContext, state: ScheduleState, info: MeetingInfo, memberId: string, roleId: string): boolean {
-  if (ctx.staticBlockers(memberId, roleId, info).length) return false;
+  if (rotateBlocked(ctx, state, info, roleId, memberId) || ctx.staticBlockers(memberId, roleId, info).length) return false;
   const m = ctx.memberById.get(memberId)!;
   if (m.maxPerMonth && state.monthTotal(memberId, info.month) >= m.maxPerMonth) return false;
   return state.rolesInMeeting(info, memberId).every((r) => ctx.isCompatible(r, roleId));
@@ -264,6 +306,7 @@ function countUnassigned(ctx: SchedulingContext, state: ScheduleState, slotsByMe
 
 /** Explain in Danish why a slot could not be filled. */
 export function explainUnassigned(ctx: SchedulingContext, state: ScheduleState, info: MeetingInfo, roleId: string): string {
+  if (ctx.rotation.get(roleId) === "meeting" && ctx.members.some(m => rotateBlocked(ctx, state, info, roleId, m.id))) return "Rollen kræver en anden person end ved nabomøderne. Tjek fravær og kvalifikationer.";
   const qualified = ctx.members.filter((m) => m.active && ctx.isQualified(m.id, roleId));
   if (qualified.length === 0) return "Ingen aktive personer er kvalificerede til rollen.";
   const available = qualified.filter((m) => ctx.staticBlockers(m.id, roleId, info).length === 0);
@@ -316,7 +359,7 @@ export function generateSchedule(input: SchedulerInput): SchedulerResult {
     fillRemaining(ctx, state, slotsByMeeting);
 
     // 2) Local improvement: re-solve each meeting with full knowledge of its neighbours
-    let score = objective(ctx, state, countUnassigned(ctx, state, slotsByMeeting));
+    let score = rank(ctx, state, countUnassigned(ctx, state, slotsByMeeting));
     for (let pass = 0; pass < 4; pass++) {
       let improved = false;
       const order = ctx.meetings.map((m) => m.index).sort(() => random() - 0.5);
@@ -331,7 +374,7 @@ export function generateSchedule(input: SchedulerInput): SchedulerResult {
         for (const { s } of snapshot) state.set(info, s.roleId, s.slot, null);
         new MeetingSolver(ctx, state, info, slots, random, 0, deadline).solve();
         iterations++;
-        const next = objective(ctx, state, countUnassigned(ctx, state, slotsByMeeting));
+        const next = rank(ctx, state, countUnassigned(ctx, state, slotsByMeeting));
         if (next < score - 1e-9) {
           score = next;
           improved = true;

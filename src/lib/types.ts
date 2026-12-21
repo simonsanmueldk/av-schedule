@@ -9,6 +9,7 @@ export interface Role {
   description: string | null;
   color: string;
   sortOrder: number;
+  rotation?: "weekly" | "meeting";
   requiredCount: number;
   active: boolean;
   weekdays: number[];

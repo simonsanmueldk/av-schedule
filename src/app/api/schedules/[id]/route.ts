@@ -18,14 +18,14 @@ export const PATCH = api<{ id: string }>(async (req, { id }) => {
   return { ok: true };
 });
 
-/** Deletes a draft schedule: unlocked assignments in its meetings are removed. */
+/** Deletes a confirmed schedule: unlocked assignments in its meetings are removed. */
 export const DELETE = api<{ id: string }>(async (_req, { id }) => {
   zId.parse(id);
   return db().begin(async (tx) => {
-    const [s] = await tx<{ status: string }[]>`select status from schedules where id = ${id}`;
+    const [s] = await tx<{ status: string }[]>`select status from schedules where id = ${id} for update`;
     if (!s) throw new HttpError(404, "Skemaet findes ikke.");
-    if (s.status === "published") throw new HttpError(409, "Et offentliggjort skema skal gøres til kladde, før det kan slettes.");
-    await tx`delete from assignments where not locked and meeting_id in (select id from meetings where schedule_id = ${id})`;
+    if (_req.nextUrl.searchParams.get("status") !== s.status) throw new HttpError(409, "Skemaets status er ændret. Genindlæs og bekræft igen.");
+    await tx`delete from assignments where not locked and meeting_id in (select id from meetings where schedule_id = ${id} and not locked)`;
     await tx`update meetings set schedule_id = null where schedule_id = ${id}`;
     await tx`delete from schedules where id = ${id}`;
     return { ok: true };

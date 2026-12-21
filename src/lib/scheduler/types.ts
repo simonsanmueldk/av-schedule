@@ -3,6 +3,7 @@ import type { ISODate } from "../dates";
 export interface SRole {
   id: string;
   name: string;
+  rotation?: "weekly" | "meeting";
   sortOrder: number;
 }
 
